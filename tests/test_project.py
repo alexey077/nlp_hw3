@@ -1,8 +1,12 @@
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from fishqa.assistant import answer
 from fishqa.corpus import DATA, load_pages, read_jsonl
-from fishqa.evaluate import DATASETS, evaluate, numeric_match, retrieval_scores
+from fishqa.evaluate import DATASETS, evaluate, load_baseline_answers, numeric_match, retrieval_scores
 from fishqa.retrieval import METHODS, SearchIndex, passages
 from fishqa.tables import calculate
 
@@ -68,6 +72,29 @@ class ProjectTest(unittest.TestCase):
         self.assertTrue(chunks[0].startswith("начало"))
         self.assertTrue(chunks[-1].endswith("конец"))
         self.assertTrue(all(len(chunk) <= 430 for chunk in chunks))
+
+    def test_closed_book_answer_can_be_reused_for_judging(self):
+        item = {"id": "t01", "dataset": "tables", "split": "test", "question": "Сколько всего рыб?",
+                "gold_pages": ["saifullin:p13"], "points": ["61 экземпляр."], "numeric_answer": 61}
+        saved = {"generate": True, "benchmark_sha256": "snapshot", "baselines": {"qwen": "qwen3:4b-instruct"}}
+        row = {"system": "qwen", "id": "t01", "question": item["question"], "answer": "61 экземпляр.", "seconds": 2.5}
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "run.json").write_text(json.dumps(saved))
+            (base / "answers.jsonl").write_text(json.dumps(row) + "\n")
+            reusable = load_baseline_answers(base, [item], saved)
+            with self.assertRaisesRegex(ValueError, "другом наборе"):
+                load_baseline_answers(base, [item], dict(saved, benchmark_sha256="other"))
+        def judge(instructions, prompt, *, json_mode=False):
+            self.assertTrue(json_mode)
+            self.assertIn('61 экземпляр.', prompt)
+            return '{"points":[true],"unsupported":false,"refusal":false}'
+        with patch("fishqa.evaluate.OllamaModel.__call__", side_effect=AssertionError("Должен использоваться сохранённый ответ")):
+            results = evaluate(self.index, [item], ["qwen"], judge=judge, baseline_answers=reusable)
+        self.assertEqual(results[0]["numeric_exact"], 1)
+        self.assertEqual(results[0]["fact_score"], 1)
+        self.assertEqual(results[0]["seconds"], 2.5)
+        self.assertTrue(results[0]["reused_baseline_answer"])
 
     def test_missing_answer_does_not_get_a_generation_score(self):
         item = {"id": "smoke", "dataset": "facts", "split": "dev", "question": "Какие у берша клыки?",

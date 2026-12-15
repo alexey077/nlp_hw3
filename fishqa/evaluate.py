@@ -55,17 +55,44 @@ def judge_response(model: OpenAIModel, item: dict, text: str) -> dict:
     return result
 
 
+
+def load_baseline_answers(directory: Path, items: list[dict], metadata: dict) -> dict[tuple[str, str], dict]:
+    saved = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    if not saved.get("generate") or saved.get("benchmark_sha256") != metadata["benchmark_sha256"]:
+        raise ValueError("Бейзлайны собраны на другом наборе вопросов.")
+    questions = {item["id"]: item["question"] for item in items}
+    answers: dict[tuple[str, str], dict] = {}
+    for row in read_jsonl(directory / "answers.jsonl"):
+        system, item_id = row["system"], row["id"]
+        if system not in metadata["baselines"]:
+            continue
+        if saved.get("baselines", {}).get(system) != metadata["baselines"][system]:
+            raise ValueError(f"Модель бейзлайна {system} отличается от текущей.")
+        if row["question"] != questions.get(item_id) or not row.get("answer") or row.get("hits"):
+            raise ValueError(f"Некорректный закрытый ответ бейзлайна {system} на вопрос {item_id}.")
+        key = (system, item_id)
+        if key in answers:
+            raise ValueError(f"Повторяющийся ответ бейзлайна {system} на вопрос {item_id}.")
+        answers[key] = row
+    return answers
+
+
 def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generator=None, judge=None,
-             previous: list[dict] | None = None, on_result=None, context_chars: int = 2250) -> list[dict]:
+             previous: list[dict] | None = None, on_result=None, context_chars: int = 2250,
+             baseline_answers: dict[tuple[str, str], dict] | None = None) -> list[dict]:
     results = list(previous or [])
     completed = {(row["system"], row["id"]) for row in results}
+    reusable = baseline_answers or {}
     for system in systems:
         baseline = OllamaModel(BASELINES[system]) if system in BASELINES else None
         for item in items:
             if (system, item["id"]) in completed:
                 continue
             started = perf_counter()
-            if baseline is not None:
+            cached = reusable.get((system, item["id"])) if baseline is not None else None
+            if cached is not None:
+                text, hits, cited = cached["answer"], [], ()
+            elif baseline is not None:
                 text, hits, cited = baseline(BASELINE_PROMPT, item["question"]), [], ()
             elif generator is not None:
                 result = answer(index, item["question"], system, generator, context_chars)
@@ -73,12 +100,14 @@ def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generato
             else:
                 hits, calculation = retrieve(index, item["question"], system)
                 text, cited = (calculation.text, (calculation.page_id,)) if calculation else (None, ())
-            elapsed = round(perf_counter() - started, 4)
+            elapsed = cached["seconds"] if cached is not None else round(perf_counter() - started, 4)
             retrieved = [hit.page.id for hit in hits]
             metrics = retrieval_scores(retrieved, item["gold_pages"], item.get("accepted_aliases")) if baseline is None else {}
             row = {"system": system, "dataset": item["dataset"], "id": item["id"], "split": item["split"],
                    "question": item["question"], "gold_pages": item["gold_pages"], "hits": retrieved,
                    "citations": list(cited), "answer": text, "seconds": elapsed, **metrics}
+            if cached is not None:
+                row["reused_baseline_answer"] = True
             if text and item["gold_pages"] and baseline is None:
                 row["citation_recall"] = retrieval_scores(list(cited), item["gold_pages"], item.get("accepted_aliases"))["recall"]
             if judge is not None and text:
@@ -128,6 +157,7 @@ def main() -> None:
     parser.add_argument("--provider", choices=["openai", "ollama"], default="openai")
     parser.add_argument("--model", help="Модель для RAG, по умолчанию GPT‑6 Luna или Gemma 3 4B для Ollama")
     parser.add_argument("--judge-model", default="gpt-6.2-sol", help="Укажите none, чтобы собрать ответы без LLM-судьи")
+    parser.add_argument("--reuse-baselines", type=Path, help="Каталог ответов закрытых бейзлайнов для повторной оценки")
     parser.add_argument("--resume", action="store_true", help="Продолжить прогон с теми же параметрами")
     parser.add_argument("--out", type=Path, default=Path("results/pilot"))
     args = parser.parse_args()
@@ -170,6 +200,21 @@ def main() -> None:
         "benchmark_sha256": hashlib.sha256(json.dumps(items, ensure_ascii=False).encode()).hexdigest(),
         "corpus_sha256": hashlib.sha256(json.dumps([(page.id, page.text) for page in pages], ensure_ascii=False).encode()).hexdigest(),
     }
+    reused = {}
+    if args.reuse_baselines:
+        if not args.generate or not metadata["baselines"]:
+            parser.error("Для --reuse-baselines нужны --generate и выбранные бейзлайны.")
+        if args.reuse_baselines.resolve() == args.out.resolve():
+            parser.error("Каталог готовых ответов должен отличаться от выходного каталога.")
+        try:
+            reused = load_baseline_answers(args.reuse_baselines, items, metadata)
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(f"Не удалось загрузить готовые ответы: {exc}")
+        if not reused:
+            parser.error("В каталоге нет ответов выбранных бейзлайнов.")
+        metadata["baseline_answers_sha256"] = hashlib.sha256(
+            json.dumps([reused[key] for key in sorted(reused)], ensure_ascii=False).encode()
+        ).hexdigest()
     args.out.mkdir(parents=True, exist_ok=True)
     meta_path = args.out / "run.json"
     answers_path = args.out / "answers.jsonl"
@@ -184,7 +229,7 @@ def main() -> None:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
             handle.flush()
 
-        rows = evaluate(index, items, systems, generator, judge, previous, write_result, args.context_chars)
+        rows = evaluate(index, items, systems, generator, judge, previous, write_result, args.context_chars, reused)
     summary = summarize(rows, systems)
     with (args.out / "summary.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(summary[0]), lineterminator="\n")
@@ -193,6 +238,8 @@ def main() -> None:
     print(f"{len(items)} вопросов, {len(systems)} систем, {len(rows)} записей. Результаты: {args.out}")
     if previous:
         print(f"Возобновлено из предыдущего прогона: {len(previous)} записей")
+    if reused:
+        print(f"Ответов бейзлайнов взято из сохранённого прогона: {sum(row.get('reused_baseline_answer', 0) for row in rows)}")
 
 
 if __name__ == "__main__":

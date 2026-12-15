@@ -62,7 +62,7 @@ ollama pull gemma3:4b
 python -m fishqa.evaluate --generate --split test --lexical-weight 2 --out results/qa-test --resume
 ```
 
-Полный прогон сохраняет `answers.jsonl`, `summary.csv` и `run.json`. Флаг `--resume` продолжает прерванный прогон с теми же параметрами. Локальные модели можно оценивать с `--provider ollama --model gemma3:4b --judge-model none` и списком вопросов `--cases`. Без судьи считаются поисковые, ссылочные и числовые метрики. Результаты и методика описаны в [docs/evaluation.md](docs/evaluation.md).
+Полный прогон сохраняет `answers.jsonl`, `summary.csv` и `run.json`. Если ответы Qwen и Gemma уже получены отдельно, добавьте `--reuse-baselines results/baseline-test`, чтобы основной прогон оценил их тем же судьёй без повторной генерации. Флаг `--resume` продолжает прерванный прогон с теми же параметрами. Локальные модели можно оценивать с `--provider ollama --model gemma3:4b --judge-model none` и списком вопросов `--cases`. Без судьи считаются поисковые, ссылочные и числовые метрики. Результаты и методика описаны в [docs/evaluation.md](docs/evaluation.md).
 
 ```bash
 python -m unittest discover -s tests -v
