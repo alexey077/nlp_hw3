@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from urllib.request import urlopen
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +27,7 @@ class Question(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    load_dotenv(ROOT / ".env", override=False)
     index_path = DATA / "index.jsonl"
     app.state.demo_corpus = not index_path.is_file()
     app.state.index = SearchIndex(
