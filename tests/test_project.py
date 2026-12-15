@@ -2,11 +2,13 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from fishqa.assistant import answer
 from fishqa.corpus import DATA, load_pages, read_jsonl
 from fishqa.evaluate import DATASETS, evaluate, load_baseline_answers, numeric_match, retrieval_scores
+from fishqa.models import OpenAIModel
 from fishqa.retrieval import METHODS, SearchIndex, passages
 from fishqa.tables import calculate
 
@@ -107,6 +109,24 @@ class ProjectTest(unittest.TestCase):
             self.assertIsNone(result["answer"])
         checkpoints = evaluate(self.index, [item], list(METHODS), previous=results)
         self.assertEqual(results, checkpoints)
+
+    def test_openai_retries_only_when_output_token_limit_is_reached(self):
+        model = OpenAIModel.__new__(OpenAIModel)
+        model.model = "test"
+        incomplete = SimpleNamespace(status="incomplete", incomplete_details=SimpleNamespace(reason="max_output_tokens"))
+        completed = SimpleNamespace(status="completed", output_text=' {"points":[]} ')
+        create = Mock(side_effect=[incomplete, incomplete, completed])
+        model.client = SimpleNamespace(responses=SimpleNamespace(create=create))
+
+        self.assertEqual(model("Instructions", "Input as JSON", json_mode=True), '{"points":[]}')
+        self.assertEqual([call.kwargs["max_output_tokens"] for call in create.call_args_list], [1000, 2200, 4000])
+        self.assertEqual(create.call_args.kwargs["text"], {"format": {"type": "json_object"}})
+
+        create.reset_mock(side_effect=True)
+        create.return_value = SimpleNamespace(status="incomplete", incomplete_details=SimpleNamespace(reason="content_filter"))
+        with self.assertRaises(RuntimeError):
+            model("Instructions", "Input")
+        self.assertEqual(create.call_count, 1)
 
 
 if __name__ == "__main__":

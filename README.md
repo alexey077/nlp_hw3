@@ -59,7 +59,8 @@ python -m fishqa.evaluate --seed --split all --out results/seed
 # Все семь систем, ответы GPT и автоматический судья
 ollama pull qwen3:4b-instruct
 ollama pull gemma3:4b
-python -m fishqa.evaluate --generate --split test --lexical-weight 2 --out results/qa-test --resume
+FISHQA_LOCAL_TOKENS=85 FISHQA_LOCAL_CONTEXT=1024 FISHQA_LOCAL_THREADS=4 \
+  python -m fishqa.evaluate --generate --split test --lexical-weight 2 --out results/qa-test --resume
 ```
 
 Полный прогон сохраняет `answers.jsonl`, `summary.csv` и `run.json`. Если ответы Qwen и Gemma уже получены отдельно, добавьте `--reuse-baselines results/baseline-test`, чтобы основной прогон оценил их тем же судьёй без повторной генерации. Флаг `--resume` продолжает прерванный прогон с теми же параметрами. Локальные модели можно оценивать с `--provider ollama --model gemma3:4b --judge-model none` и списком вопросов `--cases`. Без судьи считаются поисковые, ссылочные и числовые метрики. Результаты и методика описаны в [docs/evaluation.md](docs/evaluation.md).

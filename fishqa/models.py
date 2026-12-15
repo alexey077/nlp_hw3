@@ -5,6 +5,7 @@ from urllib.request import Request, urlopen
 
 GPT_MODEL = "gpt-6-luna"
 BASELINES = {"qwen": "qwen3:4b-instruct", "gemma": "gemma3:4b"}
+OPENAI_OUTPUT_TOKEN_LIMITS = (1000, 2200, 4000)
 
 
 class OpenAIModel:
@@ -16,13 +17,16 @@ class OpenAIModel:
 
     def __call__(self, instructions: str, question: str, *, json_mode: bool = False) -> str:
         options = {"text": {"format": {"type": "json_object"}}} if json_mode else {}
-        response = self.client.responses.create(
-            model=self.model, instructions=instructions, input=question,
-            max_output_tokens=1000, store=False, **options,
-        )
-        if response.status != "completed" or not response.output_text.strip():
-            raise RuntimeError(f"OpenAI не вернул полный текст ответа ({response.status})")
-        return response.output_text.strip()
+        for budget in OPENAI_OUTPUT_TOKEN_LIMITS:
+            response = self.client.responses.create(
+                model=self.model, instructions=instructions, input=question,
+                max_output_tokens=budget, store=False, **options,
+            )
+            if response.status == "completed" and response.output_text.strip():
+                return response.output_text.strip()
+            if response.status != "incomplete" or getattr(response.incomplete_details, "reason", None) != "max_output_tokens":
+                break
+        raise RuntimeError(f"OpenAI не вернул полный текст ответа ({response.status})")
 
 
 class OllamaModel:
