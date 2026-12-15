@@ -1,0 +1,98 @@
+import os
+from pathlib import Path
+
+import streamlit as st
+
+from fishqa.assistant import answer, excerpt
+from fishqa.corpus import DATA, load_pages
+from fishqa.models import GPT_MODEL, OpenAIModel
+from fishqa.retrieval import METHODS, SearchIndex
+
+st.set_page_config(page_title="Где рыба?", page_icon="🎣", layout="centered")
+st.markdown(
+    """<style>
+    .block-container { padding-top: 3rem; max-width: 880px; }
+    h1 { letter-spacing: -0.055em; font-size: clamp(2.5rem, 8vw, 4.8rem); line-height: 0.98; }
+    [data-testid="stSidebar"] h2 { font-size: 1.2rem; }
+    [data-testid="stChatMessage"] { border-radius: 12px; }
+    </style>""", unsafe_allow_html=True,
+)
+
+EXAMPLES = [
+    "Как различить взрослого берша и судака?",
+    "Сколько всего экземпляров густеры и ельца в таблице 3 у Сайфуллина?",
+    "Встречались ли берш и судак в нижней части Волжского плёса и как их различить?",
+]
+
+
+@st.cache_resource
+def search_index(path: str | None, mtime: int) -> SearchIndex:
+    return SearchIndex(load_pages(Path(path) if path else None))
+
+
+def render_result(result, question: str) -> None:
+    st.markdown(result.text)
+    if result.generated and not result.cited_ids:
+        st.caption("В ответе нет ссылок на найденные страницы.")
+    for number, hit in enumerate(result.hits, 1):
+        page = hit.page
+        with st.expander(f"[{number}] {page.locator} · {page.title}"):
+            st.text(excerpt(page, question, limit=1100))
+            st.link_button("Открыть источник", page.url)
+
+
+index_file = DATA / "index.jsonl"
+index = search_index(str(index_file) if index_file.exists() else None,
+                     index_file.stat().st_mtime_ns if index_file.exists() else 0)
+configured = bool(os.environ.get("OPENAI_API_KEY"))
+model_name = os.environ.get("FISHQA_OPENAI_MODEL", GPT_MODEL)
+
+with st.sidebar:
+    st.header("Настройки поиска")
+    method = st.selectbox("Версия ассистента", options=METHODS, index=4, format_func=METHODS.__getitem__)
+    st.caption(f"В индексе {len(index.pages)} страниц и карточек источников.")
+    if configured:
+        st.caption(f"Генерация · {model_name}")
+    else:
+        st.info("Режим поиска по материалам. Для ответов GPT задайте OPENAI_API_KEY на сервере.")
+    if st.button("Очистить переписку"):
+        st.session_state.messages = []
+        st.rerun()
+
+st.title("Где рыба?")
+st.markdown("Разберите рыболовное наблюдение по определителям и исследованиям водоёмов.")
+st.session_state.setdefault("messages", [])
+selected = None
+if not st.session_state.messages:
+    with st.expander("Примеры вопросов", expanded=True):
+        for example in EXAMPLES:
+            if st.button(example, key=example):
+                selected = example
+
+for question, label, result in st.session_state.messages:
+    with st.chat_message("user"):
+        st.markdown(question)
+    with st.chat_message("assistant"):
+        st.caption(label)
+        render_result(result, question)
+
+typed_question = st.chat_input("Что заметили на водоёме?")
+question = selected or typed_question
+if question and (question := question.strip()):
+    generation_error = None
+    with st.spinner("Ищу по источникам…"):
+        try:
+            generate = OpenAIModel(model_name) if configured else None
+            result = answer(index, question, method, generate)
+        except Exception as error:
+            generation_error = f"Не удалось получить ответ GPT ({type(error).__name__}). Показан результат поиска."
+            result = answer(index, question, method)
+    st.session_state.messages.append((question, METHODS[method], result))
+    if generation_error:
+        st.error(generation_error)
+        with st.chat_message("user"):
+            st.markdown(question)
+        with st.chat_message("assistant"):
+            render_result(result, question)
+    else:
+        st.rerun()
