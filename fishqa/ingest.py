@@ -1,10 +1,33 @@
 import argparse
 import json
+import shutil
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 import pymupdf
 
 from .corpus import DATA, read_json
+
+
+def download_pdfs(directory: Path) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    for source in read_json(DATA / "sources.json").values():
+        destination = directory / source["filename"]
+        url = source.get("pdf_url")
+        if destination.is_file() or not url:
+            continue
+        partial = destination.with_suffix(".download")
+        request = Request(url, headers={"User-Agent": "WhereIsFishQA/1.0 (academic project)"})
+        try:
+            with urlopen(request, timeout=90) as response, partial.open("wb") as handle:
+                shutil.copyfileobj(response, handle)
+            with pymupdf.open(partial, filetype="pdf") as document:
+                if not document.is_pdf or document.page_count < 1:
+                    raise ValueError(f"Пустой PDF: {destination.name}")
+            partial.replace(destination)
+        finally:
+            partial.unlink(missing_ok=True)
+        print(f"Загружен {destination.name}", flush=True)
 
 
 def extract_pages(directory: Path, ocr: bool, tessdata: str | None) -> list[dict]:
@@ -36,9 +59,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Извлекает текст PDF с привязкой к страницам")
     parser.add_argument("--pdf-dir", type=Path, default=DATA / "pdfs")
     parser.add_argument("--output", type=Path, default=DATA / "index.jsonl")
+    parser.add_argument("--download", action="store_true", help="Загружает отсутствующие PDF по списку источников")
     parser.add_argument("--ocr", action="store_true", help="Запускает Tesseract для страниц сканов")
     parser.add_argument("--tessdata", help="Каталог языковых файлов Tesseract")
     args = parser.parse_args()
+    if args.download:
+        download_pdfs(args.pdf_dir)
     records = extract_pages(args.pdf_dir, args.ocr, args.tessdata)
     if not records:
         parser.error("Нет доступных страниц с текстом. Проверьте имена PDF и режим OCR.")

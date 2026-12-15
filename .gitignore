@@ -7,3 +7,4 @@ data/pdfs/
 data/index.jsonl
 results/
 .DS_Store
+data/.embeddings/

@@ -34,11 +34,11 @@ class OllamaModel:
         payload = {
             "model": self.model,
             "messages": [{"role": "system", "content": instructions}, {"role": "user", "content": question}],
-            "stream": False, "options": {"temperature": 0, "num_predict": 500},
+            "stream": False, "options": {"temperature": 0, "seed": 42, "num_predict": int(os.environ.get("FISHQA_LOCAL_TOKENS", "240")), "num_ctx": 8192, "num_thread": 7},
         }
         request = Request(self.url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         try:
-            with urlopen(request, timeout=110) as response:
+            with urlopen(request, timeout=180) as response:
                 data = json.load(response)
         except URLError as error:
             raise RuntimeError(f"Ollama недоступна или модель {self.model} не загружена: {error}") from error

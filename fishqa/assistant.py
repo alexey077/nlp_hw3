@@ -14,8 +14,8 @@ RAG_PROMPT = """Ты помогаешь разбирать наблюдения 
 Если в вопросе ложная предпосылка, сначала поправь её. Если материалов или наблюдений недостаточно,
 скажи прямо, чего не хватает. Практическое действие формулируй как проверку гипотезы.
 Привязывай наблюдения к указанным водоёму, дате и типу выборки. Не обещай улов.
-Ответь по-русски и коротко. Номера ссылок бери только из списка материалов."""
-BASELINE_PROMPT = """Ты отвечаешь на вопросы о пресноводной рыбалке. Ответь по-русски и кратко.
+Ответь по-русски, 1–3 предложениями. Номера ссылок бери только из списка материалов."""
+BASELINE_PROMPT = """Ты отвечаешь на вопросы о пресноводной рыбалке. Ответь по-русски, 1–3 предложениями.
 Исправь ложную предпосылку, если она есть. Сообщи, если данных для ответа не хватает.
 Учитывай водоём, дату и тип выборки. Не выдумывай источники и наблюдения."""
 
@@ -50,16 +50,17 @@ def retrieve(index: SearchIndex, question: str, method: str, limit: int = 5) -> 
     return hits, calculation
 
 
-def answer(index: SearchIndex, question: str, method: str, generate: Generator | None = None) -> Answer:
+def answer(index: SearchIndex, question: str, method: str, generate: Generator | None = None,
+           context_chars: int = 2250) -> Answer:
     hits, calculation = retrieve(index, question, method)
     if calculation:
         return Answer(f"{calculation.text} [1]", hits, (calculation.page_id,), False, calculation)
     if not hits:
         return Answer("В материалах не нашлось сведений для ответа. Уточните вид рыбы, водоём или период наблюдения.", [], (), False)
     if generate is None:
-        return Answer("Ниже — найденные материалы по вопросу. Для связного ответа подключите модель GPT.", hits, (), False)
+        return Answer("Ниже — найденные материалы по вопросу. Для связного ответа подключите модель генерации.", hits, (), False)
     context = "\n\n".join(
-        f"[{number}] {hit.page.title}, {hit.page.locator}\n{excerpt(hit.page, question)}"
+        f"[{number}] {hit.page.title}, {hit.page.locator}\n{excerpt(hit.page, question, context_chars)}"
         for number, hit in enumerate(hits, 1)
     )
     draft = generate(RAG_PROMPT, f"Вопрос:\n{question}\n\nМатериалы:\n{context}")

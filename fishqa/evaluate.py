@@ -55,16 +55,20 @@ def judge_response(model: OpenAIModel, item: dict, text: str) -> dict:
     return result
 
 
-def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generator=None, judge=None) -> list[dict]:
-    results = []
+def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generator=None, judge=None,
+             previous: list[dict] | None = None, on_result=None, context_chars: int = 2250) -> list[dict]:
+    results = list(previous or [])
+    completed = {(row["system"], row["id"]) for row in results}
     for system in systems:
         baseline = OllamaModel(BASELINES[system]) if system in BASELINES else None
         for item in items:
+            if (system, item["id"]) in completed:
+                continue
             started = perf_counter()
             if baseline is not None:
                 text, hits, cited = baseline(BASELINE_PROMPT, item["question"]), [], ()
             elif generator is not None:
-                result = answer(index, item["question"], system, generator)
+                result = answer(index, item["question"], system, generator, context_chars)
                 text, hits, cited = result.text, result.hits, result.cited_ids
             else:
                 hits, calculation = retrieve(index, item["question"], system)
@@ -75,6 +79,8 @@ def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generato
             row = {"system": system, "dataset": item["dataset"], "id": item["id"], "split": item["split"],
                    "question": item["question"], "gold_pages": item["gold_pages"], "hits": retrieved,
                    "citations": list(cited), "answer": text, "seconds": elapsed, **metrics}
+            if text and item["gold_pages"] and baseline is None:
+                row["citation_recall"] = retrieval_scores(list(cited), item["gold_pages"], item.get("accepted_aliases"))["recall"]
             if judge is not None and text:
                 judgment = judge_response(judge, item, text)
                 row["judge"] = judgment
@@ -85,6 +91,8 @@ def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generato
             if "numeric_answer" in item and text:
                 row["numeric_exact"] = int(numeric_match(text, item["numeric_answer"]))
             results.append(row)
+            if on_result is not None:
+                on_result(row)
     return results
 
 
@@ -95,7 +103,8 @@ def mean_metric(rows: list[dict], key: str) -> float | None:
 
 def summarize(rows: list[dict], systems: list[str]) -> list[dict]:
     labels = {"recall": "recall_at_5", "rr": "mrr_at_5", "fact_score": "fact_score", "unsupported": "unsupported_rate",
-              "numeric_exact": "numeric_exact", "false_refusal": "false_refusal", "seconds": "mean_seconds"}
+              "numeric_exact": "numeric_exact", "citation_recall": "citation_recall",
+              "false_refusal": "false_refusal", "seconds": "mean_seconds"}
     return [
         {"system": system, "dataset": dataset, "n": len(group),
          **{label: mean_metric(group, key) for key, label in labels.items()}}
@@ -107,41 +116,83 @@ def summarize(rows: list[dict], systems: list[str]) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Прогон пилотного бенчмарка «Где рыба?»")
     parser.add_argument("--split", choices=["dev", "test", "all"], default="dev")
-    parser.add_argument("--index", type=Path, help="По умолчанию фиксированный мини-корпус")
+    parser.add_argument("--index", type=Path, help="Путь к индексу PDF, если он отличается от data/index.jsonl")
+    parser.add_argument("--seed", action="store_true", help="Использовать только стартовые карточки и вопросы к ним")
     parser.add_argument("--systems", nargs="+", choices=[*METHODS, *BASELINES])
-    parser.add_argument("--generate", action="store_true", help="Ответы GPT/Ollama и оценка судьёй")
-    parser.add_argument("--model", default=GPT_MODEL)
-    parser.add_argument("--judge-model", default="gpt-6.2-sol")
+    parser.add_argument("--cases", nargs="+", help="Ограничить прогон списком идентификаторов вопросов")
+    parser.add_argument("--backend", choices=["lsa", "minilm"], default="lsa")
+    parser.add_argument("--lexical-weight", type=float, default=1.0, help="Вес BM25 в RRF")
+    parser.add_argument("--no-source-filter", action="store_true", help="Абляция фильтра по явно названному автору")
+    parser.add_argument("--generate", action="store_true", help="Запустить модели и, по умолчанию, LLM-судью")
+    parser.add_argument("--context-chars", type=int, default=2250, help="Сколько символов из страницы передавать модели")
+    parser.add_argument("--provider", choices=["openai", "ollama"], default="openai")
+    parser.add_argument("--model", help="Модель для RAG, по умолчанию GPT‑6 Luna или Gemma 3 4B для Ollama")
+    parser.add_argument("--judge-model", default="gpt-6.2-sol", help="Укажите none, чтобы собрать ответы без LLM-судьи")
+    parser.add_argument("--resume", action="store_true", help="Продолжить прогон с теми же параметрами")
     parser.add_argument("--out", type=Path, default=Path("results/pilot"))
     args = parser.parse_args()
+    if args.seed and args.index:
+        parser.error("Выберите либо --seed, либо --index.")
+    if args.context_chars < 200:
+        parser.error("Контекст на страницу должен быть не короче 200 символов.")
+    if args.lexical_weight <= 0:
+        parser.error("Укажите положительный вес BM25.")
     systems = list(dict.fromkeys(args.systems or ([*METHODS, *BASELINES] if args.generate else METHODS)))
     if not args.generate and any(system in BASELINES for system in systems):
         parser.error("Бейзлайны требуют --generate и запущенную Ollama.")
-    pages = load_pages(args.index)
+    index_path = args.index or (DATA / "index.jsonl" if (DATA / "index.jsonl").is_file() else None)
+    if args.seed:
+        index_path = None
+    pages = load_pages(index_path)
     items = [dict(item, dataset=dataset) for dataset in DATASETS for item in read_jsonl(DATA / "benchmark" / f"{dataset}.jsonl")
-             if args.split in ("all", item["split"])]
-    index = SearchIndex(pages)
-    generator = OpenAIModel(args.model) if args.generate else None
-    judge = OpenAIModel(args.judge_model) if args.generate else None
-    rows = evaluate(index, items, systems, generator, judge)
-    summary = summarize(rows, systems)
+             if args.split in ("all", item["split"]) and (index_path is not None or not item.get("full_only"))
+             and (not args.cases or item["id"] in args.cases)]
+    if not items:
+        parser.error("Не найдено вопросов для выбранного фильтра.")
+    present = {page.id for page in pages}
+    missing = sorted({ref for item in items for ref in item["gold_pages"] if ref not in present
+                      and not present.intersection(item.get("accepted_aliases", {}).get(ref, []))})
+    if index_path and missing:
+        parser.error(f"Не найдены опорные страницы: {', '.join(missing)}. Соберите полный индекс или используйте --seed.")
+    index = SearchIndex(pages, args.backend, args.lexical_weight, not args.no_source_filter)
+    model_name = args.model or (GPT_MODEL if args.provider == "openai" else BASELINES["gemma"])
+    generator = None
+    if args.generate and any(system in METHODS for system in systems):
+        generator = (OpenAIModel if args.provider == "openai" else OllamaModel)(model_name)
+    judge = OpenAIModel(args.judge_model) if args.generate and args.judge_model != "none" else None
     metadata = {
-        "split": args.split, "k": 5, "generate": args.generate,
-        "gpt_model": args.model if args.generate else None,
-        "judge": args.judge_model if args.generate else None,
+        "split": args.split, "cases": [item["id"] for item in items], "systems": systems, "k": 5,
+        "generate": args.generate, "provider": args.provider if generator else None,
+        "generation_model": model_name if generator else None, "judge": args.judge_model if judge else None,
+        "backend": args.backend, "lexical_weight": args.lexical_weight, "source_filter": not args.no_source_filter,
+        "context_chars": args.context_chars,
         "baselines": {key: BASELINES[key] for key in systems if key in BASELINES},
+        "benchmark_sha256": hashlib.sha256(json.dumps(items, ensure_ascii=False).encode()).hexdigest(),
         "corpus_sha256": hashlib.sha256(json.dumps([(page.id, page.text) for page in pages], ensure_ascii=False).encode()).hexdigest(),
     }
     args.out.mkdir(parents=True, exist_ok=True)
-    with (args.out / "answers.jsonl").open("w", encoding="utf-8") as handle:
-        for row in rows:
+    meta_path = args.out / "run.json"
+    answers_path = args.out / "answers.jsonl"
+    previous = []
+    if args.resume and answers_path.exists():
+        if not meta_path.exists() or metadata != json.loads(meta_path.read_text(encoding="utf-8")):
+            parser.error("Параметры отличаются от сохранённого прогона. Выберите другой --out.")
+        previous = read_jsonl(answers_path)
+    meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with answers_path.open("a" if previous else "w", encoding="utf-8") as handle:
+        def write_result(row: dict) -> None:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            handle.flush()
+
+        rows = evaluate(index, items, systems, generator, judge, previous, write_result, args.context_chars)
+    summary = summarize(rows, systems)
     with (args.out / "summary.csv").open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(summary[0]))
+        writer = csv.DictWriter(handle, fieldnames=list(summary[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(summary)
-    (args.out / "run.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{len(items)} вопросов, {len(systems)} систем, {len(rows)} записей. Результаты: {args.out}")
+    if previous:
+        print(f"Возобновлено из предыдущего прогона: {len(previous)} записей")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import streamlit as st
 
 from fishqa.assistant import answer, excerpt
 from fishqa.corpus import DATA, load_pages
-from fishqa.models import GPT_MODEL, OpenAIModel
+from fishqa.models import BASELINES, GPT_MODEL, OllamaModel, OpenAIModel
 from fishqa.retrieval import METHODS, SearchIndex
 
 st.set_page_config(page_title="Где рыба?", page_icon="🎣", layout="centered")
@@ -26,8 +26,8 @@ EXAMPLES = [
 
 
 @st.cache_resource
-def search_index(path: str | None, mtime: int) -> SearchIndex:
-    return SearchIndex(load_pages(Path(path) if path else None))
+def search_index(path: str | None, mtime: int, backend: str, lexical_weight: float) -> SearchIndex:
+    return SearchIndex(load_pages(Path(path) if path else None), backend, lexical_weight)
 
 
 def render_result(result, question: str) -> None:
@@ -42,15 +42,20 @@ def render_result(result, question: str) -> None:
 
 
 index_file = DATA / "index.jsonl"
+backend = os.environ.get("FISHQA_EMBEDDINGS", "lsa")
+lexical_weight = float(os.environ.get("FISHQA_LEXICAL_WEIGHT", "2"))
 index = search_index(str(index_file) if index_file.exists() else None,
-                     index_file.stat().st_mtime_ns if index_file.exists() else 0)
-configured = bool(os.environ.get("OPENAI_API_KEY"))
-model_name = os.environ.get("FISHQA_OPENAI_MODEL", GPT_MODEL)
+                     index_file.stat().st_mtime_ns if index_file.exists() else 0, backend, lexical_weight)
+provider = os.environ.get("FISHQA_PROVIDER", "openai")
+configured = provider == "ollama" or bool(os.environ.get("OPENAI_API_KEY"))
+model_name = (os.environ.get("FISHQA_OLLAMA_MODEL", BASELINES["gemma"])
+              if provider == "ollama" else os.environ.get("FISHQA_OPENAI_MODEL", GPT_MODEL))
 
 with st.sidebar:
     st.header("Настройки поиска")
     method = st.selectbox("Версия ассистента", options=METHODS, index=4, format_func=METHODS.__getitem__)
     st.caption(f"В индексе {len(index.pages)} страниц и карточек источников.")
+    st.caption("Векторизация · " + ("MiniLM" if backend == "minilm" else "LSA"))
     if configured:
         st.caption(f"Генерация · {model_name}")
     else:
@@ -82,10 +87,11 @@ if question and (question := question.strip()):
     generation_error = None
     with st.spinner("Ищу по источникам…"):
         try:
-            generate = OpenAIModel(model_name) if configured else None
+            factory = OllamaModel if provider == "ollama" else OpenAIModel
+            generate = factory(model_name) if configured else None
             result = answer(index, question, method, generate)
         except Exception as error:
-            generation_error = f"Не удалось получить ответ GPT ({type(error).__name__}). Показан результат поиска."
+            generation_error = f"Не удалось получить ответ модели ({type(error).__name__}). Показан результат поиска."
             result = answer(index, question, method)
     st.session_state.messages.append((question, METHODS[method], result))
     if generation_error:

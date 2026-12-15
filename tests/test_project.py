@@ -3,7 +3,7 @@ import unittest
 from fishqa.assistant import answer
 from fishqa.corpus import DATA, load_pages, read_jsonl
 from fishqa.evaluate import DATASETS, evaluate, numeric_match, retrieval_scores
-from fishqa.retrieval import METHODS, SearchIndex
+from fishqa.retrieval import METHODS, SearchIndex, passages
 from fishqa.tables import calculate
 
 
@@ -12,24 +12,36 @@ class ProjectTest(unittest.TestCase):
     def setUpClass(cls):
         cls.index = SearchIndex(load_pages())
 
-    def test_all_benchmark_cases_resolve_sources(self):
+    def test_benchmark_splits_do_not_share_opposing_evidence(self):
         ids = set()
+        groups = {"dev": set(), "test": set()}
+        pages = {"dev": set(), "test": set()}
         for dataset in DATASETS:
-            for item in read_jsonl(DATA / "benchmark" / f"{dataset}.jsonl"):
+            records = read_jsonl(DATA / "benchmark" / f"{dataset}.jsonl")
+            self.assertEqual({item["split"] for item in records}, {"dev", "test"})
+            for item in records:
                 self.assertNotIn(item["id"], ids)
                 ids.add(item["id"])
-                self.assertTrue(set(item["gold_pages"]) <= self.index.page_by_id.keys())
+                if not item.get("full_only"):
+                    self.assertTrue(set(item["gold_pages"]) <= self.index.page_by_id.keys())
                 self.assertTrue(item["points"])
-        self.assertEqual(len(ids), 20)
+                groups[item["split"]].add(item["group"])
+                pages[item["split"]].update(item["gold_pages"])
+                pages[item["split"]].update(page for aliases in item.get("accepted_aliases", {}).values() for page in aliases)
+        self.assertEqual(len(ids), 62)
+        self.assertFalse(groups["dev"] & groups["test"])
+        self.assertFalse(pages["dev"] & pages["test"])
 
     def test_table_answers_follow_marked_rows(self):
         for item in read_jsonl(DATA / "benchmark" / "tables.jsonl"):
-            result = answer(self.index, item["question"], "table")
-            self.assertIsNotNone(result.calculation)
-            self.assertTrue(numeric_match(result.text, item["numeric_answer"]))
-            self.assertEqual(result.cited_ids, ("saifullin:p13",))
+            result = calculate(item["question"])
+            self.assertIsNotNone(result, item['id'])
+            self.assertTrue(numeric_match(result.text, item["numeric_answer"]), item['id'])
+            self.assertEqual(result.page_id, item["gold_pages"][0])
         self.assertIsNone(calculate("Сколько экземпляров леща было в 2024 году в таблице 3?"))
         self.assertIsNone(calculate("Сколько экземпляров леща и форели вместе в таблице 3?"))
+        self.assertIsNone(calculate("Сколько всего экземпляров в таблице 3 у Кунилова?"))
+        self.assertIsNone(calculate("Сколько экземпляров сазана в выборке 2001 года по таблице 2?"))
 
     def test_only_existing_sources_are_cited(self):
         def stub(instructions: str, question: str) -> str:
@@ -44,6 +56,18 @@ class ProjectTest(unittest.TestCase):
         result = retrieval_scores(["wrong", "alternate"], ["gold", "also-gold"], {"gold": ["alternate"]})
         self.assertEqual(result, {"recall": 0.5, "rr": 0.5})
 
+    def test_named_source_limits_candidates(self):
+        for method in METHODS:
+            results = self.index.search("Как Берг сравнивает окуня и судака?", method)
+            self.assertTrue(results)
+            self.assertTrue(all(hit.page.source == "berg3" for hit in results))
+
+    def test_passages_cover_long_text(self):
+        chunks = passages("начало " + "слово " * 300 + "конец")
+        self.assertTrue(chunks[0].startswith("начало"))
+        self.assertTrue(chunks[-1].endswith("конец"))
+        self.assertTrue(all(len(chunk) <= 430 for chunk in chunks))
+
     def test_missing_answer_does_not_get_a_generation_score(self):
         item = {"id": "smoke", "dataset": "facts", "split": "dev", "question": "Какие у берша клыки?",
                 "gold_pages": ["berg3:lucio-key"]}
@@ -52,6 +76,8 @@ class ProjectTest(unittest.TestCase):
         for result in results:
             self.assertNotIn("fact_score", result)
             self.assertIsNone(result["answer"])
+        checkpoints = evaluate(self.index, [item], list(METHODS), previous=results)
+        self.assertEqual(results, checkpoints)
 
 
 if __name__ == "__main__":
