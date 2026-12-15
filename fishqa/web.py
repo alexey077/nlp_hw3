@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -17,6 +18,24 @@ from .retrieval import METHODS, SearchIndex
 
 WEB = ROOT / "web"
 MODEL_LABELS = {"qwen": "Qwen3 4B Instruct", "gemma": "Gemma 3 4B"}
+LOGGER = logging.getLogger("uvicorn.error")
+
+OPENAI_STATUS_HINTS = {
+    400: "API отклонил запрос. Проверьте, что FISHQA_OPENAI_MODEL указывает на модель с поддержкой Responses API.",
+    401: "Не удалось пройти проверку ключа. Проверьте OPENAI_API_KEY в .env и перезапустите сервер.",
+    403: "API отказал в доступе. Проверьте права ключа и доступ проекта к выбранной модели.",
+    404: "Выбранная модель недоступна по этому ID. Проверьте FISHQA_OPENAI_MODEL и список моделей API-проекта.",
+    429: "Достигнут лимит запросов. Попробуйте снова через минуту.",
+}
+OPENAI_CODE_HINTS = {
+    "credit_balance_exhausted": "Закончились кредиты API. Проверьте баланс проекта OpenAI.",
+    "insufficient_quota": "Недостаточно квоты API. Проверьте баланс и лимиты проекта OpenAI.",
+    "project_spend_limit_exceeded": "Достигнут лимит расходов API-проекта OpenAI.",
+    "organization_spend_limit_exceeded": "Достигнут лимит расходов организации OpenAI.",
+    "api_key_spend_limit_exceeded": "Достигнут лимит расходов для ключа OpenAI.",
+    "organization_usage_limit_exceeded": "Достигнут лимит использования API для организации OpenAI.",
+    "unsupported_country_region_territory": "API OpenAI недоступен из региона, с которого отправлен запрос.",
+}
 
 
 class Question(BaseModel):
@@ -80,17 +99,49 @@ def configuration(request: Request):
     }
 
 
-def generate(model: str, instructions: str, prompt: str) -> str:
-    if model == "openai" and not os.environ.get("OPENAI_API_KEY"):
-        raise HTTPException(503, "Подключите GPT на сервере или выберите другую модель.")
+def generate_openai(instructions: str, prompt: str) -> str:
+    api_key = os.environ.get("OPENAI_API_KEY", "")
+    if not api_key:
+        raise HTTPException(503, "Укажите OPENAI_API_KEY в .env и перезапустите сервер.")
+    if any(not "!" <= character <= "~" for character in api_key):
+        raise HTTPException(503, "Проверьте ключ OpenAI в .env. Вставьте его целиком, без переносов и пробелов.")
+
     try:
-        provider = OpenAIModel(openai_name()) if model == "openai" else OllamaModel(BASELINES[model])
-        text = provider(instructions, prompt).strip()
-        if text:
-            return text
+        from openai import APIConnectionError, APIStatusError, APITimeoutError
+    except ImportError as error:
+        raise HTTPException(503, "Установите зависимости командой python -m pip install -r requirements.txt.") from error
+
+    try:
+        return OpenAIModel(openai_name())(instructions, prompt)
+    except APIStatusError as error:
+        status = error.status_code
+        hint = OPENAI_CODE_HINTS.get(error.code) or OPENAI_STATUS_HINTS.get(status, "Попробуйте повторить запрос позже.")
+        LOGGER.warning("OpenAI отклонил запрос (HTTP %s)", status)
+        raise HTTPException(502, f"OpenAI (HTTP {status}). {hint}") from error
+    except APITimeoutError as error:
+        raise HTTPException(504, "OpenAI не успел ответить. Попробуйте отправить вопрос ещё раз.") from error
+    except APIConnectionError as error:
+        raise HTTPException(502, "Сервер не смог подключиться к API OpenAI. Проверьте подключение к сети.") from error
+    except RuntimeError as error:
+        raise HTTPException(502, "OpenAI не вернул полный ответ. Попробуйте переформулировать вопрос или выбрать другую модель.") from error
+
+
+def generate(model: str, instructions: str, prompt: str) -> str:
+    try:
+        if model == "openai":
+            result = generate_openai(instructions, prompt).strip()
+        else:
+            result = OllamaModel(BASELINES[model])(instructions, prompt).strip()
+    except HTTPException:
+        raise
+    except RuntimeError as error:
+        raise HTTPException(502, f"Ollama не отвечает. Проверьте, что она запущена и модель {BASELINES[model]} загружена.") from error
     except Exception as error:
-        raise HTTPException(502, "Модель временно недоступна. Попробуйте ещё раз или выберите другой режим.") from error
-    raise HTTPException(502, "Модель вернула пустой ответ. Попробуйте ещё раз.")
+        LOGGER.warning("Ошибка при обращении к модели (%s)", type(error).__name__)
+        raise HTTPException(502, "Не удалось получить ответ модели. Проверьте настройки и повторите запрос.") from error
+    if not result:
+        raise HTTPException(502, "Модель вернула пустой ответ. Попробуйте ещё раз.")
+    return result
 
 
 @app.post("/api/answer")
