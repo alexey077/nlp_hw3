@@ -46,10 +46,11 @@ class ProjectTest(unittest.TestCase):
     def test_only_existing_sources_are_cited(self):
         def stub(instructions: str, question: str) -> str:
             self.assertIn("Материалы:", question)
-            return "Признак вида [1]. Случайный номер [100]."
+            return "Признак вида [1, 2, 100]. Случайный номер [983]."
 
         result = answer(self.index, "Чем отличаются берш и судак?", "hybrid", stub)
-        self.assertEqual(result.cited_ids, (result.hits[0].page.id,))
+        self.assertEqual(result.cited_ids, tuple(hit.page.id for hit in result.hits[:2]))
+        self.assertIn("[1] [2]", result.text)
         self.assertNotIn("[100]", result.text)
 
     def test_retrieval_metrics_distinguish_rank_and_coverage(self):

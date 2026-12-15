@@ -1,0 +1,41 @@
+{
+  "split": "test",
+  "cases": [
+    "f03",
+    "r08",
+    "h03",
+    "t01",
+    "s03"
+  ],
+  "systems": [
+    "qwen",
+    "gemma",
+    "bm25",
+    "dense",
+    "hybrid",
+    "multi",
+    "table"
+  ],
+  "k": 5,
+  "generate": true,
+  "provider": "ollama",
+  "generation_model": "gemma3:4b",
+  "judge": null,
+  "backend": "lsa",
+  "lexical_weight": 2.0,
+  "source_filter": true,
+  "context_chars": 900,
+  "baselines": {
+    "qwen": "qwen3:4b-instruct",
+    "gemma": "gemma3:4b"
+  },
+  "benchmark_sha256": "1575dc5764219cd6e5fdb08816bcd3aec4fccafbb6ef17785b0e030db46121f4",
+  "corpus_sha256": "0108c7963810b05ecae43e2b083010648d17b5a57c7e45e6fc2302f252864dbf",
+  "completed_systems": [
+    "bm25",
+    "gemma",
+    "qwen"
+  ],
+  "completed_answers": 15,
+  "notes": "Partial CPU smoke run. Raw rows retain their original metrics, including citation parsing before grouped citations were supported."
+}
