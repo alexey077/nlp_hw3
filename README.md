@@ -67,3 +67,7 @@ python -m fishqa.evaluate --generate --split test --lexical-weight 2 --out resul
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## Итог прогона
+
+На отложенной части оценены 238 ответов семи систем. [Сводная таблица](docs/evaluation.md#итоговый-тест-ответов).

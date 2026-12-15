@@ -87,6 +87,7 @@ class ProjectTest(unittest.TestCase):
                 load_baseline_answers(base, [item], dict(saved, benchmark_sha256="other"))
         def judge(instructions, prompt, *, json_mode=False):
             self.assertTrue(json_mode)
+            self.assertIn("JSON", prompt)
             self.assertIn('61 экземпляр.', prompt)
             return '{"points":[true],"unsupported":false,"refusal":false}'
         with patch("fishqa.evaluate.OllamaModel.__call__", side_effect=AssertionError("Должен использоваться сохранённый ответ")):

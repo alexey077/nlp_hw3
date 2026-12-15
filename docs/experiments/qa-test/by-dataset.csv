@@ -1,0 +1,8 @@
+system,facts_fact_score,search_fact_score,hallucinations_unsupported_rate,tables_numeric_exact,synthesis_fact_score
+bm25,1,0.5714,0.2857,0.5714,0.7143
+dense,0.9167,0.8571,0.2857,0.4286,0.3571
+hybrid,0.9167,0.5714,0.1429,0.4286,0.7857
+multi,1,0.5714,0.4286,0.8571,0.7857
+table,1,0.5714,0.2857,1,0.8571
+qwen,0,0,0.7143,0,0
+gemma,0.0833,0,0.7143,0,0

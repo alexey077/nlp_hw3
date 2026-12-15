@@ -46,7 +46,8 @@ def numeric_match(text: str, expected: int) -> bool:
 
 def judge_response(model: OpenAIModel, item: dict, text: str) -> dict:
     payload = {"question": item["question"], "points": item["points"], "answer": text}
-    result = json.loads(model(JUDGE_PROMPT, json.dumps(payload, ensure_ascii=False), json_mode=True))
+    judge_input = "Верни JSON с оценкой ответа.\n" + json.dumps(payload, ensure_ascii=False)
+    result = json.loads(model(JUDGE_PROMPT, judge_input, json_mode=True))
     points = result.get("points")
     if (not isinstance(points, list) or len(points) != len(item["points"])
             or not all(isinstance(value, bool) for value in points)

@@ -34,7 +34,14 @@ class OllamaModel:
         payload = {
             "model": self.model,
             "messages": [{"role": "system", "content": instructions}, {"role": "user", "content": question}],
-            "stream": False, "options": {"temperature": 0, "seed": 42, "num_predict": int(os.environ.get("FISHQA_LOCAL_TOKENS", "240")), "num_ctx": 8192, "num_thread": 7},
+            "stream": False,
+            "options": {
+                "temperature": 0,
+                "seed": 42,
+                "num_predict": int(os.environ.get("FISHQA_LOCAL_TOKENS", "240")),
+                "num_ctx": int(os.environ.get("FISHQA_LOCAL_CONTEXT", "8192")),
+                "num_thread": int(os.environ.get("FISHQA_LOCAL_THREADS", "7")),
+            },
         }
         request = Request(self.url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         try:
