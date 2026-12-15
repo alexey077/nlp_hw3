@@ -11,6 +11,14 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python -m fishqa.ingest --download
+python -m uvicorn fishqa.web:app --port 8000
+```
+
+Откройте [HTML-интерфейс](http://127.0.0.1:8000). В нём можно задать свой вопрос, выбрать модель и способ поиска, а затем раскрыть найденные фрагменты и перейти к страницам PDF. GPT использует `OPENAI_API_KEY` из окружения сервера. Для локальных ответов запустите Ollama и загрузите `qwen3:4b-instruct` или `gemma3:4b`. После подключения модели обновите страницу. Режим «Только поиск» работает без ключа и Ollama, включая расчёты по таблицам.
+
+Streamlit запускается отдельно:
+
+```bash
 python -m streamlit run app.py
 ```
 
