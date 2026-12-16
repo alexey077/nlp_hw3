@@ -30,7 +30,9 @@ class ProjectTest(unittest.TestCase):
                 self.assertNotIn(item["id"], ids)
                 ids.add(item["id"])
                 if not item.get("full_only"):
-                    self.assertTrue(set(item["gold_pages"]) <= self.index.page_by_id.keys())
+                    for page in item["gold_pages"]:
+                        aliases = item.get("accepted_aliases", {}).get(page, ())
+                        self.assertTrue({page, *aliases} & self.index.page_by_id.keys())
                 self.assertTrue(item["points"])
                 groups[item["split"]].add(item["group"])
                 pages[item["split"]].update(item["gold_pages"])
@@ -76,6 +78,19 @@ class ProjectTest(unittest.TestCase):
         self.assertIsNone(calculate("Сколько всего экземпляров в таблице 3 у Кунилова?"))
         self.assertIsNone(calculate("Сколько экземпляров сазана в выборке 2001 года по таблице 2?"))
 
+    def test_numeric_match_scores_the_stated_result_not_intermediate_quantities(self):
+        for text, expected, match in (
+            ("39 экземпляров густеры и 22 ельца — всего **61 экземпляр**.", 61, True),
+            ("4 экземпляра леща и 1 сазан — вместе 5 экземпляров.", 5, True),
+            ("39 экземпляров густеры, а ельца — 22, то есть на 17 экземпляров больше.", 17, True),
+            ("Вместе это около 7 экземпляров из 479 экземпляров молоди.", 7, False),
+            ("39 экземпляров густеры и 22 экземпляра ельца — всего 60 экземпляров.", 39, False),
+            ("39 экземпляров густеры и 22 экземпляра ельца.", 39, False),
+            ("**61**", 61, True),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(numeric_match(text, expected), match)
+
     def test_only_existing_sources_are_cited(self):
         def stub(instructions: str, question: str) -> str:
             self.assertIn("Материалы:", question)
@@ -85,6 +100,13 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(result.cited_ids, tuple(hit.page.id for hit in result.hits[:2]))
         self.assertIn("[1] [2]", result.text)
         self.assertNotIn("[100]", result.text)
+
+    def test_citation_ranges_expand_to_valid_source_numbers(self):
+        result = answer(self.index, "Чем отличаются берш и судак?", "hybrid",
+                        lambda *_: "Источники [1–2]. Ошибочный диапазон [3-99].")
+        self.assertEqual(result.cited_ids, tuple(hit.page.id for hit in result.hits[:2]))
+        self.assertIn("[1] [2]", result.text)
+        self.assertNotIn("[3-99]", result.text)
 
     def test_retrieval_metrics_distinguish_rank_and_coverage(self):
         result = retrieval_scores(["wrong", "alternate"], ["gold", "also-gold"], {"gold": ["alternate"]})
