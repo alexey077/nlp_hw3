@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ee">
+  <meta name="description" content="Ассистент по пресноводной рыбалке с ответами и ссылками на страницы источников.">
+  <title>Где рыба? — ассистент по пресноводной рыбалке</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>Где рыба?</span>
+      </a>
+      <nav class="header-nav" aria-label="Разделы сайта">
+        <a class="header-link" href="#question-form">Задать вопрос</a>
+        <a class="header-link" href="/quality">Результаты тестов</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="intro-title">
+      <div class="hero-content">
+        <p class="eyebrow">Пресноводная рыбалка</p>
+        <h1 id="intro-title">Где рыба<span>?</span></h1>
+        <p class="hero-description">Спросите о видах рыб, спиннинге и водоёмах Средней Волги. Ответ можно сверить с источником.</p>
+        <p class="corpus" id="corpus" hidden></p>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel question-panel" aria-labelledby="question-title">
+        <div class="panel-title"><h2 id="question-title">Ваш вопрос</h2></div>
+        <form id="question-form">
+          <label class="visually-hidden" for="question">Ваш вопрос о рыбалке</label>
+          <textarea id="question" name="question" rows="4" maxlength="2000" required
+            placeholder="Например, чем берш отличается от судака?"></textarea>
+
+          <div class="settings">
+            <label class="field" for="model">
+              <span>Модель</span>
+              <span class="select-wrap"><select id="model" name="model" disabled><option>Загрузка…</option></select></span>
+            </label>
+            <label class="field" for="method">
+              <span>Способ поиска</span>
+              <span class="select-wrap"><select id="method" name="method" disabled><option>Загрузка…</option></select></span>
+            </label>
+          </div>
+          <p id="model-note" class="model-note" hidden></p>
+
+          <div class="form-footer">
+            <button class="primary" type="submit" id="submit" disabled>Спросить <span aria-hidden="true">→</span></button>
+            <span class="shortcut" id="shortcut" aria-hidden="true" hidden><kbd>Ctrl</kbd> <kbd>Enter</kbd></span>
+          </div>
+        </form>
+
+        <div class="examples" aria-label="Примеры вопросов">
+          <p>Можно начать с примера</p>
+          <div class="example-list">
+            <button type="button" class="example" data-question="Я хочу поехать на Амур, какую удочку мне с собой брать?">Удочка для Амура</button>
+            <button type="button" class="example" data-question="Чем у взрослого судака и берша отличаются клыки и чешуя на щеках?">Берш и судак</button>
+            <button type="button" class="example" data-question="Сколько всего экземпляров густеры и ельца в таблице 3 у Сайфуллина?">Улов по таблице</button>
+            <button type="button" class="example" data-question="Где у Сайфуллина карта озёр Марий Эл с Большим и Малым Яльчиком?">Карта озёр</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel answer-panel" id="result" aria-labelledby="answer-title">
+        <div class="panel-title">
+          <h2 id="answer-title">Ответ</h2>
+          <button class="copy" type="button" id="copy" hidden>Копировать</button>
+        </div>
+
+        <div class="answer-body">
+          <div class="empty" id="empty">
+            <div class="float" aria-hidden="true"><span class="ripple"></span><span class="bobber"></span></div>
+            <p>Задайте вопрос, чтобы увидеть ответ и материалы, на которых он основан.</p>
+          </div>
+
+          <div class="loading" id="loading" hidden><span class="spinner" aria-hidden="true"></span> Ищу по источникам…</div>
+          <p id="error" class="error" role="alert" hidden></p>
+
+          <div id="reply" hidden>
+            <div class="answer-meta" id="answer-meta"></div>
+            <div class="answer-text" id="answer-text"></div>
+            <section class="sources" id="source-section" aria-labelledby="sources-title" hidden>
+              <h3 id="sources-title">Страницы источников</h3>
+              <div id="sources"></div>
+            </section>
+          </div>
+          <span class="visually-hidden" id="announcement" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="shell footer">
+    <span>«Где рыба?»</span>
+    <a href="https://github.com/alexey077/nlp_hw3/pull/1" target="_blank" rel="noopener noreferrer">Код проекта <span class="link-arrow" aria-hidden="true">→</span></a>
+  </footer>
+</body>
+</html>

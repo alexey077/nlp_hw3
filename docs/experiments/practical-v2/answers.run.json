@@ -1,0 +1,31 @@
+{
+  "dataset": "practical",
+  "test_ids": [
+    "p05",
+    "p06",
+    "p07",
+    "p08",
+    "p09",
+    "p10",
+    "p11",
+    "p12"
+  ],
+  "dev_example": "p01",
+  "test_answers": 64,
+  "ollama": "0.40.22",
+  "options": {
+    "seed": 42,
+    "temperature": 0,
+    "num_predict": 240,
+    "num_ctx": 8192,
+    "num_thread": 7
+  },
+  "corpus_sha256": "9d18d32d4bd7e8ff4a00e7c7ce49ab67307790f931f714b6624f8b7073f1ccbc",
+  "dataset_sha256": "2bdb10ade0af4bc3b7ee6491422ccd5ea5a58270aa5a1c92ead9496a984b9f25",
+  "models": {
+    "qwen3:4b-instruct": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+    "gemma3:4b": "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863"
+  },
+  "scoring": "One annotator. Four unique configurations; the other four Qwen RAG methods produced the same answers from identical prompts and sources.",
+  "artifacts": "Per-case scores and illustrative answer excerpts. Full local generation log unavailable after environment reset."
+}

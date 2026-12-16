@@ -1,0 +1,64 @@
+{
+  "berg3": {
+    "title": "Л. С. Берг · Рыбы пресных вод СССР и сопредельных стран, ч. 3 (1949)",
+    "url": "https://rusneb.ru/catalog/000199_000009_005615965/",
+    "filename": "berg3.pdf",
+    "catalog_pages": 455,
+    "pdf_url": "https://zin.ru/publications/fauna_keys/Keys_30_Berg_1949.pdf"
+  },
+  "kunilov": {
+    "title": "Ф. П. Кунилов · Спиннинг: ловля хищных рыб катушечной снастью (1935)",
+    "url": "https://elib.uraic.ru/handle/123456789/23546",
+    "pdf_url": "https://elib.uraic.ru/bitstream/123456789/23546/1/0022742.pdf",
+    "filename": "kunilov.pdf",
+    "catalog_pages": 128
+  },
+  "saifullin": {
+    "title": "Р. Р. Сайфуллин · Ихтиоценозы водоёмов Среднего Поволжья (2006)",
+    "url": "https://kpfu.ru/staff_files/F638281984/Monografiya.pdf",
+    "pdf_url": "https://kpfu.ru/staff_files/F638281984/Monografiya.pdf",
+    "filename": "saifullin.pdf",
+    "catalog_pages": 114
+  },
+  "amur2023": {
+    "title": "Н. В. Колпаков и др. · Рыбы на мелководьях Нижнего и Среднего Амура (2023)",
+    "url": "https://www.vniro.ru/files/voprosy_rybolovstva/2023_24_2.pdf",
+    "pdf_url": "https://www.vniro.ru/files/voprosy_rybolovstva/2023_24_2.pdf",
+    "filename": "amur-2023.pdf",
+    "catalog_pages": 17,
+    "practical": true
+  },
+  "minnaqua": {
+    "title": "Minnesota DNR · Пресноводные удилища и катушки (2010)",
+    "url": "https://files.dnr.state.mn.us/education_safety/education/minnaqua/leadersguide/chapter_5/5_1_freshwater_rods_and_reels.pdf",
+    "pdf_url": "https://files.dnr.state.mn.us/education_safety/education/minnaqua/leadersguide/chapter_5/5_1_freshwater_rods_and_reels.pdf",
+    "filename": "minnaqua.pdf",
+    "catalog_pages": 22,
+    "practical": true
+  },
+  "daiwa": {
+    "title": "Daiwa Scandinavia · Как выбрать удилище",
+    "url": "https://www.daiwa.com/scandinavia/fishing_tips/How_to_choose_rod?category=ALL&page=1",
+    "practical": true
+  },
+  "fairfax": {
+    "title": "Fairfax County Park Authority · Характеристики удилищ",
+    "url": "https://www.fairfaxcounty.gov/parks/sites/parks/files/assets/documents/fishing/fishing-equipment-definitions-usage-rods.pdf#page=1",
+    "practical": true
+  },
+  "anglingtrust": {
+    "title": "Angling Trust · Речная рыбалка для начинающих",
+    "url": "https://anglingtrust.net/2020/06/12/a-beginners-guide-to-river-fishing/",
+    "practical": true
+  },
+  "fisheriesireland": {
+    "title": "Inland Fisheries Ireland · Getting Hooked",
+    "url": "https://www.fisheriesireland.ie/sites/default/files/2021-11/getting-hooked-fishing-handbook.pdf#page=23",
+    "practical": true
+  },
+  "indiana": {
+    "title": "Indiana DNR · Где искать рыбу на реке",
+    "url": "https://secure.in.gov/dnr/fish-and-wildlife/education-programs/learn-to-fish/fishing-tips-and-videos/fishing-tips-when-and-where/",
+    "practical": true
+  }
+}

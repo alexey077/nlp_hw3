@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Результаты тестов — Где рыба?</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/quality.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/">Где рыба?</a>
+      <a class="header-link" href="/#question-form">Задать вопрос</a>
+    </div>
+  </header>
+  <main class="shell quality">
+    <h1>Результаты тестов</h1>
+    <p id="quality-status" role="status">Загружаю результаты…</p>
+    <section class="panel" id="quality-models" hidden>
+      <h2>Как модели отвечают на практические вопросы</h2>
+      <p>Восемь отложенных вопросов о снастях и речной рыбалке. Полный ответ закрывает оба пункта эталона без существенной ошибки. В строках с RAG использован поиск по тексту и таблицам.</p>
+      <div class="metrics-table" tabindex="0" role="region" aria-label="Качество ответов"></div>
+    </section>
+    <section class="panel" id="quality-retrieval" hidden>
+      <h2>Как поиск находит нужные материалы</h2>
+      <p>Recall@5 показывает долю эталонных источников в первой пятёрке. MRR@5 учитывает ранг первого подходящего источника.</p>
+      <div class="metrics-table" tabindex="0" role="region" aria-label="Качество поиска"></div>
+    </section>
+    <section class="panel" id="quality-historical" hidden>
+      <h2>Перепроверенный тест семи систем</h2>
+      <p>34 вопроса, 238 ответов. В пяти RAG-версиях генератором был GPT‑6 Luna. Qwen3 и Gemma отвечали без корпуса. Исходную оценку ставил GPT‑6.2 Sol. Сводка пересчитана после проверки чисел и эталонных страниц.</p>
+      <div class="metrics-table" tabindex="0" role="region" aria-label="Исходные результаты"></div>
+    </section>
+    <p><a href="https://github.com/alexey077/nlp_hw3/blob/codex/fishing-qa-mvp/docs/evaluation.md">Методика и исходные данные</a></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,5 @@
+system,n,criteria_score,full_count,unsupported_rate,citation_recall
+Qwen3 4B без RAG,8,0.625,3,0.5,
+Qwen3 4B с RAG,8,1.0,6,0.25,1.0
+Gemma 3 4B без RAG,8,0.625,4,0.5,
+Gemma 3 4B с RAG,8,0.625,3,0.5,1.0

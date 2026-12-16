@@ -1,0 +1,8 @@
+system,n,criteria_score,full_count,unsupported_rate,citation_recall
+BM25 + Qwen3 4B,8,1.0,6,0.25,1.0
+Векторный поиск + Qwen3 4B,8,1.0,6,0.25,1.0
+Гибридный поиск + Qwen3 4B,8,1.0,6,0.25,1.0
+По частям вопроса + Qwen3 4B,8,1.0,6,0.25,1.0
+По тексту и таблицам + Qwen3 4B,8,1.0,6,0.25,1.0
+Qwen3 4B без RAG,8,0.625,3,0.5,
+Gemma 3 4B без RAG,8,0.625,4,0.5,

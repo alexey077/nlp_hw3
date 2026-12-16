@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.streamlit/secrets.toml
+data/pdfs/
+data/index.jsonl
+results/
+.DS_Store
+data/.embeddings/
