@@ -151,6 +151,7 @@ form.addEventListener('submit', async event => {
     renderAnswer(data.answer, new Set(data.sources.map(page => page.number)));
     renderSources(data.sources);
     answerMeta.textContent = data.mode === 'calculation' ? 'Расчёт по таблице' :
+      data.mode === 'recommendation' ? 'Подбор снасти по справочникам' :
       data.mode === 'generated' ? `${modelLabel} · ${methodLabel}` : methodLabel;
     reply.hidden = false;
     copy.hidden = !navigator.clipboard || data.mode === 'search';

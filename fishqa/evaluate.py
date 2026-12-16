@@ -7,12 +7,12 @@ from pathlib import Path
 from statistics import mean
 from time import perf_counter
 
-from .assistant import BASELINE_PROMPT, answer, retrieve
-from .corpus import DATA, load_pages, read_jsonl
+from .assistant import BASELINE_PROMPT, answer
+from .corpus import DATA, ROOT, load_pages, read_jsonl
 from .models import BASELINES, GPT_MODEL, OllamaModel, OpenAIModel
 from .retrieval import METHODS, SearchIndex
 
-DATASETS = ("facts", "search", "hallucinations", "tables", "synthesis")
+DATASETS = ("facts", "search", "hallucinations", "tables", "synthesis", "practical")
 JUDGE_PROMPT = """Ты оцениваешь ответы QA-системы. Верни JSON-объект
 с полями points (массив true/false по порядку обязательных фактов),
 unsupported (true если есть выдуманное либо противоречащее эталону существенное утверждение),
@@ -80,7 +80,7 @@ def load_baseline_answers(directory: Path, items: list[dict], metadata: dict) ->
 
 def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generator=None, judge=None,
              previous: list[dict] | None = None, on_result=None, context_chars: int = 2250,
-             baseline_answers: dict[tuple[str, str], dict] | None = None) -> list[dict]:
+             baseline_answers: dict[tuple[str, str], dict] | None = None, *, practical: bool = True) -> list[dict]:
     results = list(previous or [])
     completed = {(row["system"], row["id"]) for row in results}
     reusable = baseline_answers or {}
@@ -95,12 +95,10 @@ def evaluate(index: SearchIndex, items: list[dict], systems: list[str], generato
                 text, hits, cited = cached["answer"], [], ()
             elif baseline is not None:
                 text, hits, cited = baseline(BASELINE_PROMPT, item["question"]), [], ()
-            elif generator is not None:
-                result = answer(index, item["question"], system, generator, context_chars)
-                text, hits, cited = result.text, result.hits, result.cited_ids
             else:
-                hits, calculation = retrieve(index, item["question"], system)
-                text, cited = (calculation.text, (calculation.page_id,)) if calculation else (None, ())
+                result = answer(index, item["question"], system, generator, context_chars, practical=practical)
+                has_answer = generator is not None or result.calculation or result.recommendation
+                text, hits, cited = result.text if has_answer else None, result.hits, result.cited_ids
             elapsed = cached["seconds"] if cached is not None else round(perf_counter() - started, 4)
             retrieved = [hit.page.id for hit in hits]
             metrics = retrieval_scores(retrieved, item["gold_pages"], item.get("accepted_aliases")) if baseline is None else {}
@@ -144,11 +142,17 @@ def summarize(rows: list[dict], systems: list[str]) -> list[dict]:
 
 
 def main() -> None:
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT / ".env", override=False)
     parser = argparse.ArgumentParser(description="Прогон пилотного бенчмарка «Где рыба?»")
     parser.add_argument("--split", choices=["dev", "test", "all"], default="dev")
     parser.add_argument("--index", type=Path, help="Путь к индексу PDF, если он отличается от data/index.jsonl")
     parser.add_argument("--seed", action="store_true", help="Использовать только стартовые карточки и вопросы к ним")
     parser.add_argument("--systems", nargs="+", choices=[*METHODS, *BASELINES])
+    parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=list(DATASETS))
+    parser.add_argument("--profile", choices=("legacy", "expanded", "current"), default="current",
+                        help="Исходный корпус, расширенный корпус без маршрутизации или текущая версия")
     parser.add_argument("--cases", nargs="+", help="Ограничить прогон списком идентификаторов вопросов")
     parser.add_argument("--backend", choices=["lsa", "minilm"], default="lsa")
     parser.add_argument("--lexical-weight", type=float, default=1.0, help="Вес BM25 в RRF")
@@ -174,14 +178,16 @@ def main() -> None:
     index_path = args.index or (DATA / "index.jsonl" if (DATA / "index.jsonl").is_file() else None)
     if args.seed:
         index_path = None
-    pages = load_pages(index_path)
-    items = [dict(item, dataset=dataset) for dataset in DATASETS for item in read_jsonl(DATA / "benchmark" / f"{dataset}.jsonl")
+    pages = load_pages(index_path, practical=args.profile != "legacy")
+    items = [dict(item, dataset=dataset) for dataset in DATASETS if dataset in args.datasets
+             for item in read_jsonl(DATA / "benchmark" / f"{dataset}.jsonl")
              if args.split in ("all", item["split"]) and (index_path is not None or not item.get("full_only"))
              and (not args.cases or item["id"] in args.cases)]
     if not items:
         parser.error("Не найдено вопросов для выбранного фильтра.")
     present = {page.id for page in pages}
     missing = sorted({ref for item in items for ref in item["gold_pages"] if ref not in present
+                      and not (args.profile == "legacy" and item["dataset"] == "practical")
                       and not present.intersection(item.get("accepted_aliases", {}).get(ref, []))})
     if index_path and missing:
         parser.error(f"Не найдены опорные страницы: {', '.join(missing)}. Соберите полный индекс или используйте --seed.")
@@ -192,7 +198,7 @@ def main() -> None:
         generator = (OpenAIModel if args.provider == "openai" else OllamaModel)(model_name)
     judge = OpenAIModel(args.judge_model) if args.generate and args.judge_model != "none" else None
     metadata = {
-        "split": args.split, "cases": [item["id"] for item in items], "systems": systems, "k": 5,
+        "profile": args.profile, "split": args.split, "cases": [item["id"] for item in items], "systems": systems, "k": 5,
         "generate": args.generate, "provider": args.provider if generator else None,
         "generation_model": model_name if generator else None, "judge": args.judge_model if judge else None,
         "backend": args.backend, "lexical_weight": args.lexical_weight, "source_filter": not args.no_source_filter,
@@ -230,7 +236,8 @@ def main() -> None:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
             handle.flush()
 
-        rows = evaluate(index, items, systems, generator, judge, previous, write_result, args.context_chars, reused)
+        rows = evaluate(index, items, systems, generator, judge, previous, write_result, args.context_chars, reused,
+                        practical=args.profile == "current")
     summary = summarize(rows, systems)
     with (args.out / "summary.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(summary[0]), lineterminator="\n")

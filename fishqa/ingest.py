@@ -12,9 +12,11 @@ from .corpus import DATA, read_json
 def download_pdfs(directory: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for source in read_json(DATA / "sources.json").values():
-        destination = directory / source["filename"]
         url = source.get("pdf_url")
-        if destination.is_file() or not url:
+        if not url:
+            continue
+        destination = directory / source["filename"]
+        if destination.is_file():
             continue
         partial = destination.with_suffix(".download")
         request = Request(url, headers={"User-Agent": "WhereIsFishQA/1.0 (academic project)"})
@@ -33,6 +35,8 @@ def download_pdfs(directory: Path) -> None:
 def extract_pages(directory: Path, ocr: bool, tessdata: str | None) -> list[dict]:
     records = []
     for source_id, source in read_json(DATA / "sources.json").items():
+        if not source.get("pdf_url"):
+            continue
         path = directory / source["filename"]
         if not path.is_file():
             print(f"Пропущен отсутствующий PDF: {path.name}")

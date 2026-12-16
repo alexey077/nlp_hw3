@@ -34,9 +34,28 @@ class ProjectTest(unittest.TestCase):
                 groups[item["split"]].add(item["group"])
                 pages[item["split"]].update(item["gold_pages"])
                 pages[item["split"]].update(page for aliases in item.get("accepted_aliases", {}).values() for page in aliases)
-        self.assertEqual(len(ids), 62)
+        self.assertEqual(len(ids), 74)
         self.assertFalse(groups["dev"] & groups["test"])
         self.assertFalse(pages["dev"] & pages["test"])
+
+    def test_broad_rod_question_gets_options_with_relevant_sources(self):
+        question = "Я хочу поехать на Амур, какую удочку мне с собой брать?"
+        model = Mock(side_effect=AssertionError("Общий подбор работает по справочникам"))
+        result = answer(self.index, question, "table", model)
+        self.assertTrue(result.recommendation)
+        self.assertIn("Кого планируете ловить", result.text)
+        self.assertEqual(result.cited_ids, ("daiwa:spinning", "anglingtrust:float", "fisheriesireland:feeder"))
+        self.assertEqual([number for number, _ in result.sources()], [1, 2, 3])
+
+    def test_targeted_rod_question_uses_practical_context_and_model(self):
+        question = "Рыбачу с маленькой лодки, места для замаха мало. Какую длину удилища предпочесть?"
+        model = Mock(return_value="Подойдёт короткое удилище [1].")
+        result = answer(self.index, question, "table", model)
+        self.assertTrue(result.generated)
+        self.assertEqual(result.cited_ids, ("daiwa:length",))
+        instructions, context = model.call_args.args
+        self.assertIn("явные выводы", instructions)
+        self.assertIn("В маленькой лодке", context)
 
     def test_table_answers_follow_marked_rows(self):
         for item in read_jsonl(DATA / "benchmark" / "tables.jsonl"):

@@ -1,0 +1,16 @@
+system,profile,core_n,core_recall,core_mrr,practical_n,practical_recall,practical_mrr
+bm25,legacy,33,0.8182,0.6843,7,0.0,0.0
+dense,legacy,33,0.5,0.3884,7,0.0,0.0
+hybrid,legacy,33,0.7424,0.6348,7,0.0,0.0
+multi,legacy,33,0.7424,0.6525,7,0.0,0.0
+table,legacy,33,0.8333,0.8015,7,0.0,0.0
+bm25,expanded,33,0.8182,0.6843,7,0.8571,0.75
+dense,expanded,33,0.5303,0.3975,7,0.7143,0.6429
+hybrid,expanded,33,0.7424,0.6338,7,0.7143,0.619
+multi,expanded,33,0.7576,0.6323,7,0.7143,0.619
+table,expanded,33,0.803,0.7702,7,0.7143,0.619
+bm25,current,33,0.8182,0.6843,7,1.0,1.0
+dense,current,33,0.5303,0.3975,7,1.0,1.0
+hybrid,current,33,0.7424,0.6338,7,1.0,1.0
+multi,current,33,0.7576,0.6323,7,1.0,1.0
+table,current,33,0.803,0.7702,7,1.0,1.0

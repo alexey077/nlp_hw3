@@ -1,14 +1,17 @@
 import os
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
+from dotenv import load_dotenv
 
 from fishqa.assistant import answer, excerpt
-from fishqa.corpus import DATA, load_pages
+from fishqa.corpus import DATA, ROOT, load_pages
 from fishqa.models import BASELINES, GPT_MODEL, OllamaModel, OpenAIModel
 from fishqa.retrieval import METHODS, SearchIndex
 
 st.set_page_config(page_title="Где рыба?", page_icon="🎣", layout="centered")
+load_dotenv(ROOT / ".env", override=False)
 st.markdown(
     """<style>
     .block-container { padding-top: 3rem; max-width: 880px; }
@@ -19,6 +22,7 @@ st.markdown(
 )
 
 EXAMPLES = [
+    "Я хочу поехать на Амур, какую удочку мне с собой брать?",
     "Как различить взрослого берша и судака?",
     "Сколько всего экземпляров густеры и ельца в таблице 3 у Сайфуллина?",
     "Встречались ли берш и судак в нижней части Волжского плёса и как их различить?",
@@ -31,10 +35,12 @@ def search_index(path: str | None, mtime: int, backend: str, lexical_weight: flo
 
 
 def render_result(result, question: str) -> None:
+    if result.recommendation:
+        st.caption("Подбор снасти по справочникам")
     st.markdown(result.text)
     if result.generated and not result.cited_ids:
         st.caption("В ответе нет ссылок на найденные страницы.")
-    for number, hit in enumerate(result.hits, 1):
+    for number, hit in result.sources():
         page = hit.page
         with st.expander(f"[{number}] {page.locator} · {page.title}"):
             st.text(excerpt(page, question, limit=1100))
@@ -65,7 +71,18 @@ with st.sidebar:
         st.rerun()
 
 st.title("Где рыба?")
-st.markdown("Разберите рыболовное наблюдение по определителям и исследованиям водоёмов.")
+st.markdown("Задайте вопрос о рыбе, снастях или наблюдениях на водоёме.")
+with st.expander("Результаты тестов"):
+    st.caption("Практическая проверка локальных моделей на восьми отложенных вопросах")
+    metrics = pd.read_csv(ROOT / "docs" / "experiments" / "practical-v2" / "answer-comparison.csv")
+    st.dataframe(metrics, hide_index=True, column_config={
+        "system": "Система",
+        "n": "Вопросов",
+        "criteria_score": st.column_config.NumberColumn("Пункты эталона", format="percent"),
+        "full_count": "Полные ответы",
+        "unsupported_rate": st.column_config.NumberColumn("Существенные ошибки", format="percent"),
+        "citation_recall": st.column_config.NumberColumn("Покрытие ссылок", format="percent"),
+    })
 st.session_state.setdefault("messages", [])
 selected = None
 if not st.session_state.messages:

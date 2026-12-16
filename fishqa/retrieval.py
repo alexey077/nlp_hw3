@@ -112,6 +112,7 @@ class SearchIndex:
         self.source_filter = source_filter
         self.semantic = SemanticVectors(pages, DATA / ".embeddings") if backend == "minilm" else None
         self.page_by_id = {page.id: page for page in pages}
+        self.topic_pages = {topic: page for page in pages for topic in page.topics}
         documents = [f"{page.locator} {page.text}" for page in pages]
         self.counts = [Counter(lexical_terms(document)) for document in documents]
         self.lengths = [sum(count.values()) for count in self.counts]

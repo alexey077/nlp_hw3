@@ -1,3 +1,4 @@
+import csv
 import json
 import logging
 import os
@@ -19,6 +20,12 @@ from .retrieval import METHODS, SearchIndex
 WEB = ROOT / "web"
 MODEL_LABELS = {"qwen": "Qwen3 4B Instruct", "gemma": "Gemma 3 4B"}
 LOGGER = logging.getLogger("uvicorn.error")
+EXPERIMENTS = ROOT / "docs" / "experiments"
+QUALITY_TABLES = {
+    "historical": EXPERIMENTS / "qa-test" / "by-dataset.csv",
+    "retrieval": EXPERIMENTS / "practical-v2" / "retrieval-comparison.csv",
+    "models": EXPERIMENTS / "practical-v2" / "answer-comparison.csv",
+}
 
 OPENAI_STATUS_HINTS = {
     400: "API отклонил запрос. Проверьте, что FISHQA_OPENAI_MODEL указывает на модель с поддержкой Responses API.",
@@ -64,6 +71,20 @@ app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(WEB / "index.html")
+
+
+@app.get("/quality", include_in_schema=False)
+def quality_page():
+    return FileResponse(WEB / "quality.html")
+
+
+@app.get("/api/quality")
+def quality_results():
+    tables = {}
+    for name, path in QUALITY_TABLES.items():
+        with path.open(encoding="utf-8", newline="") as handle:
+            tables[name] = list(csv.DictReader(handle))
+    return tables
 
 
 def openai_name() -> str:
@@ -158,6 +179,6 @@ def ask(question: Question, request: Request):
             {"number": number, "title": hit.page.title, "locator": hit.page.locator,
              "url": hit.page.url, "excerpt": excerpt(hit.page, question.question, limit=950),
              "cited": hit.page.id in result.cited_ids}
-            for number, hit in enumerate(result.hits, 1)
+            for number, hit in result.sources()
         ],
     }

@@ -14,6 +14,7 @@ class Page:
     text: str
     title: str
     url: str
+    topics: tuple[str, ...] = ()
 
     def excerpt(self, limit: int = 1800) -> str:
         if len(self.text) <= limit:
@@ -30,19 +31,24 @@ def read_jsonl(path: Path) -> list[dict]:
         return [json.loads(line) for line in handle if line.strip()]
 
 
-def load_pages(index_path: Path | None = None) -> list[Page]:
+def load_pages(index_path: Path | None = None, *, practical: bool = True) -> list[Page]:
     sources = read_json(DATA / "sources.json")
     records = read_json(DATA / "seed_pages.json")
     if index_path is not None:
         indexed = read_jsonl(index_path)
         indexed_ids = {record["id"] for record in indexed}
         records = indexed + [record for record in records if record["id"] not in indexed_ids]
+    if practical:
+        records += read_json(DATA / "practical_pages.json")
     pages = []
     for record in records:
         source = sources[record["source"]]
+        if not practical and source.get("practical"):
+            continue
         pdf_page = record.get("pdf_page")
         url = source["url"]
         if source.get("pdf_url") and pdf_page:
             url = f'{source["pdf_url"]}#page={pdf_page}'
-        pages.append(Page(record["id"], record["source"], record["locator"], record["text"], source["title"], url))
+        pages.append(Page(record["id"], record["source"], record["locator"], record["text"], source["title"], url,
+                          tuple(record.get("topics", ()))))
     return pages

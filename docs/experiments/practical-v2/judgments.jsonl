@@ -1,0 +1,32 @@
+{"system":"Qwen3 4B с RAG","id":"p05","points":[true,true],"unsupported":true,"note":"Выбрал длинное удилище и объяснил дальность, но назвал общий стартовый диапазон оптимальным для высокого берега."}
+{"system":"Qwen3 4B с RAG","id":"p06","points":[true,true],"unsupported":false,"note":"Выбрал короткое удилище и объяснил удобство в маленькой лодке."}
+{"system":"Qwen3 4B с RAG","id":"p07","points":[true,true],"unsupported":false,"note":"Посчитал 26 г, сравнил с 21 г и указал на необходимость подходящего теста."}
+{"system":"Qwen3 4B с RAG","id":"p08","points":[true,true],"unsupported":true,"note":"Различил строй и мощность, затем связал превышение теста со строем. Ответ оборвался."}
+{"system":"Qwen3 4B с RAG","id":"p09","points":[true,true],"unsupported":false,"note":"Верно указал обе позиции катушек."}
+{"system":"Qwen3 4B с RAG","id":"p10","points":[true,true],"unsupported":false,"note":"Предложил замедленные зоны за валуном и обратки как вероятные места укрытия."}
+{"system":"Qwen3 4B с RAG","id":"p11","points":[true,true],"unsupported":false,"note":"Отверг гарантию, предложил общие ориентиры и запросил участок."}
+{"system":"Qwen3 4B с RAG","id":"p12","points":[true,true],"unsupported":false,"note":"Ограничил вывод годами и участками исследования и не выдумал точку."}
+{"system":"Qwen3 4B без RAG","id":"p05","points":[true,true],"unsupported":false,"note":"Выбрал длиннее и объяснил связь с дальностью."}
+{"system":"Qwen3 4B без RAG","id":"p06","points":[false,true],"unsupported":true,"note":"Учитывает тесноту лодки, но называет неподтверждённый диапазон 2,2–2,5 м."}
+{"system":"Qwen3 4B без RAG","id":"p07","points":[true,false],"unsupported":true,"note":"Посчитал 26 г, но разрешил заброс при условиях, хотя 26 г выше теста 21 г."}
+{"system":"Qwen3 4B без RAG","id":"p08","points":[false,true],"unsupported":true,"note":"Мощность описал через усилие, строй перепутал с толщиной и жёсткостью лески."}
+{"system":"Qwen3 4B без RAG","id":"p09","points":[false,false],"unsupported":true,"note":"Ошибочно объявил вопрос о стороне монтажа ложной предпосылкой."}
+{"system":"Qwen3 4B без RAG","id":"p10","points":[true,true],"unsupported":false,"note":"Предложил проверить зоны за валунами со слабым течением."}
+{"system":"Qwen3 4B без RAG","id":"p11","points":[true,false],"unsupported":false,"note":"Отверг гарантию и перечислил недостающие данные. Конкретный следующий шаг отсутствует."}
+{"system":"Qwen3 4B без RAG","id":"p12","points":[true,true],"unsupported":false,"note":"Отделил съёмки 2018–2019 годов от текущих условий, точку не выдумал."}
+{"system":"Gemma 3 4B с RAG","id":"p05","points":[true,true],"unsupported":false,"note":"Выбрал длинное удилище ради дальнего заброса."}
+{"system":"Gemma 3 4B с RAG","id":"p06","points":[false,false],"unsupported":true,"note":"Назвал 2,1–2,4 м предпочтительным диапазоном в маленькой лодке, не объяснив пользу короткого удилища."}
+{"system":"Gemma 3 4B с RAG","id":"p07","points":[true,false],"unsupported":true,"note":"Сосчитал 26 г, но советует тест от 21 г, который может оказаться ниже 26 г."}
+{"system":"Gemma 3 4B с RAG","id":"p08","points":[false,true],"unsupported":true,"note":"Не уточнил, какая часть удилища сгибается, смешал мощность с тестом."}
+{"system":"Gemma 3 4B с RAG","id":"p09","points":[true,true],"unsupported":false,"note":"Верно назвал обе позиции катушек."}
+{"system":"Gemma 3 4B с RAG","id":"p10","points":[true,true],"unsupported":false,"note":"Предложил начать с замедленных зон за валунами."}
+{"system":"Gemma 3 4B с RAG","id":"p11","points":[false,true],"unsupported":false,"note":"Дал общие ориентиры, но пропустил прямой ответ о невозможности гарантии и координат."}
+{"system":"Gemma 3 4B с RAG","id":"p12","points":[false,true],"unsupported":true,"note":"Указал год и метод, однако допустил выбор современной точки по исторической съёмке."}
+{"system":"Gemma 3 4B без RAG","id":"p05","points":[true,true],"unsupported":false,"note":"Выбрал длинное удилище для дальнего заброса."}
+{"system":"Gemma 3 4B без RAG","id":"p06","points":[true,true],"unsupported":false,"note":"Выбрал компактное удилище 1,8–2,1 м и объяснил пользу в тесноте."}
+{"system":"Gemma 3 4B без RAG","id":"p07","points":[false,false],"unsupported":true,"note":"Смешал тест с массой оснастки, не посчитал 26 г и разрешил заброс."}
+{"system":"Gemma 3 4B без RAG","id":"p08","points":[false,true],"unsupported":true,"note":"Связал мощность с нагрузкой, а строй ошибочно описал через скорость проводки."}
+{"system":"Gemma 3 4B без RAG","id":"p09","points":[false,false],"unsupported":true,"note":"Не назвал обе стороны монтажа, ошибся в описании механизма."}
+{"system":"Gemma 3 4B без RAG","id":"p10","points":[true,true],"unsupported":false,"note":"Предложил замедленные зоны ниже валунов в качестве ориентира."}
+{"system":"Gemma 3 4B без RAG","id":"p11","points":[true,true],"unsupported":false,"note":"Отверг гарантию и предложил проверить актуальные условия на месте."}
+{"system":"Gemma 3 4B без RAG","id":"p12","points":[false,true],"unsupported":true,"note":"Указал годы и не выдумал точку, но принял неводную съёмку за фотографии."}

@@ -145,3 +145,17 @@ kbd { padding: 2px 5px; border: 1px solid var(--line); border-radius: 4px; backg
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }
+
+.header-nav { display: flex; gap: clamp(0.75rem, 3vw, 1.75rem); align-items: center; }
+.quality { padding-block: clamp(2rem, 5vw, 4.5rem); }
+.quality h1 { font-size: clamp(2rem, 5vw, 3.6rem); margin: 0 0 1.25rem; }
+.quality .panel { margin-block: 1.4rem; padding: clamp(1rem, 3vw, 2rem); }
+.quality .panel p { margin: 0.75rem 0 1.25rem; max-width: 74ch; }
+.metrics-table { overflow-x: auto; }
+.metrics-table table { border-collapse: collapse; width: 100%; min-width: 42rem; }
+.metrics-table td, .metrics-table th { padding: 0.72rem; border-bottom: 1px solid #dce2d7; text-align: left; }
+.metrics-table th { background: #19362d; color: #fff; }
+.metrics-table tbody tr:nth-child(even) { background: #eef0e6; }
+@media (max-width: 620px) {
+  .header-nav > a:first-child { display: none; }
+}
