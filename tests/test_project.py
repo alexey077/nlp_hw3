@@ -11,6 +11,7 @@ from fishqa.evaluate import DATASETS, evaluate, load_baseline_answers, numeric_m
 from fishqa.models import OpenAIModel
 from fishqa.retrieval import METHODS, SearchIndex, passages
 from fishqa.tables import calculate
+from fishqa.web import Question, ask
 
 
 class ProjectTest(unittest.TestCase):
@@ -56,6 +57,13 @@ class ProjectTest(unittest.TestCase):
         instructions, context = model.call_args.args
         self.assertIn("явные выводы", instructions)
         self.assertIn("В маленькой лодке", context)
+
+    def test_web_reports_recommendation_mode_and_cited_sources(self):
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(index=self.index)))
+        result = ask(Question(question="Какую удочку взять на Амур?", model="search", method="table"), request)
+        self.assertEqual(result["mode"], "recommendation")
+        self.assertEqual(len(result["sources"]), 3)
+        self.assertTrue(all(source["cited"] for source in result["sources"]))
 
     def test_table_answers_follow_marked_rows(self):
         for item in read_jsonl(DATA / "benchmark" / "tables.jsonl"):

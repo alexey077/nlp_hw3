@@ -172,9 +172,16 @@ def ask(question: Question, request: Request):
 
     result = answer(request.app.state.index, question.question, question.method,
                     selected_model if question.model != "search" else None)
+    mode = "search"
+    if result.calculation:
+        mode = "calculation"
+    elif result.recommendation:
+        mode = "recommendation"
+    elif result.generated:
+        mode = "generated"
     return {
         "answer": result.text,
-        "mode": "calculation" if result.calculation else "generated" if result.generated else "search",
+        "mode": mode,
         "sources": [
             {"number": number, "title": hit.page.title, "locator": hit.page.locator,
              "url": hit.page.url, "excerpt": excerpt(hit.page, question.question, limit=950),
